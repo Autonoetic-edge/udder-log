@@ -5,6 +5,7 @@ import DetailsCard from "@/components/DetailsCard";
 import SearchBar from "@/components/SearchBar";
 import { getAllCows } from "@/lib/api";
 import { Cow, sampleCows } from "@/data/sampleCows";
+import DashboardCharts from "@/components/DashboardCharts";
 
 const Index = () => {
   const [cows, setCows] = useState<Cow[]>(sampleCows);
@@ -27,6 +28,10 @@ const Index = () => {
             const found = cows.find((c) => c.cow_id === id);
             setSelected(found ?? null);
           }} />
+        </section>
+
+        <section>
+          <DashboardCharts cows={cows} />
         </section>
 
         {selected && (
