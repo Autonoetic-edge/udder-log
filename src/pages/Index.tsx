@@ -1,12 +1,44 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useEffect, useState } from "react";
+
+import DashboardTable from "@/components/DashboardTable";
+import DetailsCard from "@/components/DetailsCard";
+import SearchBar from "@/components/SearchBar";
+import { getAllCows } from "@/lib/api";
+import { Cow, sampleCows } from "@/data/sampleCows";
 
 const Index = () => {
+  const [cows, setCows] = useState<Cow[]>(sampleCows);
+  const [selected, setSelected] = useState<Cow | null>(null);
+
+  useEffect(() => {
+    getAllCows().then(setCows);
+  }, []);
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
-      </div>
+    <div className="min-h-screen flex flex-col">
+      <main className="container mx-auto flex-1 py-8 space-y-8">
+        <section>
+          <h1 className="text-3xl font-bold tracking-tight">Dairy Cow Records Dashboard</h1>
+          <p className="text-muted-foreground">Manage, search, and update your herd efficiently.</p>
+        </section>
+
+        <section className="flex items-center justify-between gap-4 flex-wrap">
+          <SearchBar onSearch={(id) => {
+            const found = cows.find((c) => c.cow_id === id);
+            setSelected(found ?? null);
+          }} />
+        </section>
+
+        {selected && (
+          <section>
+            <DetailsCard cow={selected} />
+          </section>
+        )}
+
+        <section>
+          <DashboardTable cows={cows} onView={(cow) => setSelected(cow)} />
+        </section>
+      </main>
     </div>
   );
 };
