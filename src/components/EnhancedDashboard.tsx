@@ -2,6 +2,15 @@ import { useEffect, useState } from "react";
 import { Cow, sampleCows } from "@/data/sampleCows";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -11,15 +20,92 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getAllCows } from "@/lib/api";
+import { Search, Filter, RefreshCw, TrendingUp, TrendingDown } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const EnhancedDashboard = () => {
   const [cows, setCows] = useState<Cow[]>(sampleCows);
+  const [filteredCows, setFilteredCows] = useState<Cow[]>(sampleCows);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [breedFilter, setBreedFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [sortField, setSortField] = useState<string>("cow_id");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     getAllCows().then(setCows);
   }, []);
 
-  const totalCows = cows.length;
+  useEffect(() => {
+    let filtered = [...cows];
+
+    // Apply search filter
+    if (searchTerm) {
+      filtered = filtered.filter(cow => 
+        cow.cow_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        cow.breed?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        cow.purchased_from?.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    }
+
+    // Apply breed filter
+    if (breedFilter !== "all") {
+      filtered = filtered.filter(cow => cow.breed === breedFilter);
+    }
+
+    // Apply status filter
+    if (statusFilter !== "all") {
+      filtered = filtered.filter(cow => cow.health_status === statusFilter);
+    }
+
+    // Apply sorting
+    filtered.sort((a, b) => {
+      let aVal = a[sortField as keyof Cow] || "";
+      let bVal = b[sortField as keyof Cow] || "";
+      
+      if (sortField === "milk_yield") {
+        aVal = parseFloat(String(aVal).replace(/[^0-9.]/g, "")) || 0;
+        bVal = parseFloat(String(bVal).replace(/[^0-9.]/g, "")) || 0;
+      }
+      
+      if (aVal < bVal) return sortDirection === "asc" ? -1 : 1;
+      if (aVal > bVal) return sortDirection === "asc" ? 1 : -1;
+      return 0;
+    });
+
+    setFilteredCows(filtered);
+  }, [cows, searchTerm, breedFilter, statusFilter, sortField, sortDirection]);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      const freshData = await getAllCows();
+      setCows(freshData);
+    } catch (error) {
+      console.error("Failed to refresh data:", error);
+    }
+    setIsRefreshing(false);
+  };
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
+  const handleCowClick = (cowId: string) => {
+    navigate(`/cow/${cowId}`);
+  };
+
+  const totalCows = filteredCows.length;
+  const totalMilkProduction = Math.round(cows.reduce((sum, cow) => sum + parseFloat(cow.milk_yield || '0'), 0));
+  const avgMilkYield = cows.length ? (totalMilkProduction / cows.length).toFixed(1) : "0";
+  
   const cowsByBreed = cows.reduce((acc, cow) => {
     acc[cow.breed || 'Unknown'] = (acc[cow.breed || 'Unknown'] || 0) + 1;
     return acc;
@@ -38,123 +124,207 @@ const EnhancedDashboard = () => {
     return acc;
   }, {} as Record<string, number>);
 
+  const uniqueBreeds = [...new Set(cows.map(cow => cow.breed).filter(Boolean))];
+  const uniqueStatuses = [...new Set(cows.map(cow => cow.health_status).filter(Boolean))];
+
   return (
     <div className="space-y-6">
-      {/* Stats Overview */}
+      {/* Interactive Controls */}
+      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-card p-4 rounded-lg border">
+        <div className="flex flex-1 gap-4 items-center">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <Input
+              placeholder="Search cows, breeds, or source..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <Select value={breedFilter} onValueChange={setBreedFilter}>
+            <SelectTrigger className="w-[120px]">
+              <SelectValue placeholder="Breed" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Breeds</SelectItem>
+              {uniqueBreeds.map(breed => (
+                <SelectItem key={breed} value={breed!}>{breed}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[120px]">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Status</SelectItem>
+              {uniqueStatuses.map(status => (
+                <SelectItem key={status} value={status!}>{status}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button onClick={handleRefresh} disabled={isRefreshing} variant="outline" size="sm">
+          <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
+
+      {/* Interactive Stats Overview */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <Card>
+        <Card className="hover:shadow-lg transition-shadow cursor-pointer hover:scale-105 transition-transform">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Dairy Farm Overview</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Cows</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              <div className="text-2xl font-bold">{totalCows}</div>
-              <div className="text-sm text-muted-foreground">Total • 10%</div>
-              <div className="space-y-1 mt-4">
-                {Object.entries(cowsByBreed).map(([breed, count]) => (
-                  <div key={breed} className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">{breed}</span>
-                    <span>{count}</span>
-                  </div>
-                ))}
+              <div className="text-3xl font-bold text-primary">{totalCows}</div>
+              <div className="text-sm text-muted-foreground flex items-center">
+                <TrendingUp className="h-3 w-3 mr-1 text-green-500" />
+                {((totalCows / cows.length) * 100).toFixed(0)}% of total
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="hover:shadow-lg transition-shadow cursor-pointer hover:scale-105 transition-transform">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Insemination Timeline</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Recent Inseminations</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              <div className="text-2xl font-bold">{inseminationsLast30Days}</div>
-              <div className="text-sm text-muted-foreground">Last 30 Months • 5%</div>
-              <div className="mt-4 space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">Jan</span>
-                </div>
-                <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">Feb</span>
-                </div>
-                <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">Mar</span>
-                </div>
+              <div className="text-3xl font-bold text-blue-600">{inseminationsLast30Days}</div>
+              <div className="text-sm text-muted-foreground flex items-center">
+                <TrendingUp className="h-3 w-3 mr-1 text-blue-500" />
+                Last 30 days
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="hover:shadow-lg transition-shadow cursor-pointer hover:scale-105 transition-transform">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Medical Test Results</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Health Status</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              <div className="text-2xl font-bold">{totalCows}</div>
-              <div className="text-sm text-muted-foreground">Last 6 Months • 2%</div>
-              <div className="mt-4 space-y-1">
-                {Object.entries(medicalTestResults).map(([result, count]) => (
-                  <div key={result} className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">{result}</span>
-                    <span>{count}</span>
-                  </div>
-                ))}
+              <div className="text-3xl font-bold text-green-600">
+                {medicalTestResults['Healthy'] || 0}
+              </div>
+              <div className="text-sm text-muted-foreground flex items-center">
+                <TrendingUp className="h-3 w-3 mr-1 text-green-500" />
+                Healthy cows
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="hover:shadow-lg transition-shadow cursor-pointer hover:scale-105 transition-transform">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Production Overview</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Milk Production</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              <div className="text-2xl font-bold">
-                {Math.round(cows.reduce((sum, cow) => sum + parseFloat(cow.milk_yield || '0'), 0))}L
+              <div className="text-3xl font-bold text-orange-600">{totalMilkProduction}L</div>
+              <div className="text-sm text-muted-foreground flex items-center">
+                <TrendingUp className="h-3 w-3 mr-1 text-orange-500" />
+                {avgMilkYield}L avg/cow/day
               </div>
-              <div className="text-sm text-muted-foreground">Daily Milk Yield</div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Herd Management Table */}
+      {/* Interactive Herd Management Table */}
       <Card>
-        <CardHeader>
-          <CardTitle>Herd Management</CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>Interactive Herd Management</CardTitle>
+            <p className="text-sm text-muted-foreground mt-1">
+              Showing {filteredCows.length} of {cows.length} cows
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => handleSort("milk_yield")}>
+              <Filter className="h-4 w-4 mr-1" />
+              Sort by Yield
+              {sortField === "milk_yield" && (
+                sortDirection === "asc" ? <TrendingUp className="h-3 w-3 ml-1" /> : <TrendingDown className="h-3 w-3 ml-1" />
+              )}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="rounded-lg border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Cow ID</TableHead>
-                  <TableHead>Breed</TableHead>
-                  <TableHead>Last Insemination Date</TableHead>
-                  <TableHead>Last Test Result</TableHead>
-                  <TableHead>Milking Status</TableHead>
-                  <TableHead>Next Delivery Date</TableHead>
+                  <TableHead 
+                    className="cursor-pointer hover:bg-accent transition-colors"
+                    onClick={() => handleSort("cow_id")}
+                  >
+                    Cow ID
+                    {sortField === "cow_id" && (
+                      sortDirection === "asc" ? <TrendingUp className="inline h-3 w-3 ml-1" /> : <TrendingDown className="inline h-3 w-3 ml-1" />
+                    )}
+                  </TableHead>
+                  <TableHead 
+                    className="cursor-pointer hover:bg-accent transition-colors"
+                    onClick={() => handleSort("breed")}
+                  >
+                    Breed
+                    {sortField === "breed" && (
+                      sortDirection === "asc" ? <TrendingUp className="inline h-3 w-3 ml-1" /> : <TrendingDown className="inline h-3 w-3 ml-1" />
+                    )}
+                  </TableHead>
+                  <TableHead>Last Insemination</TableHead>
+                  <TableHead>Health Status</TableHead>
+                  <TableHead 
+                    className="cursor-pointer hover:bg-accent transition-colors"
+                    onClick={() => handleSort("milk_yield")}
+                  >
+                    Milk Yield
+                    {sortField === "milk_yield" && (
+                      sortDirection === "asc" ? <TrendingUp className="inline h-3 w-3 ml-1" /> : <TrendingDown className="inline h-3 w-3 ml-1" />
+                    )}
+                  </TableHead>
+                  <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {cows.slice(0, 10).map((cow) => (
-                  <TableRow key={cow.cow_id}>
+                {filteredCows.slice(0, 15).map((cow) => (
+                  <TableRow 
+                    key={cow.cow_id} 
+                    className="hover:bg-accent/50 transition-colors cursor-pointer"
+                    onClick={() => handleCowClick(cow.cow_id)}
+                  >
                     <TableCell className="font-medium">Cow {cow.cow_id}</TableCell>
                     <TableCell>{cow.breed}</TableCell>
-                    <TableCell>{cow.last_insemination_date}</TableCell>
+                    <TableCell>{cow.last_insemination_date || "-"}</TableCell>
                     <TableCell>
-                      <Badge variant={cow.last_test_result === 'Positive' ? 'default' : 'secondary'}>
-                        {cow.last_test_result}
+                      <Badge variant={
+                        cow.health_status === 'Healthy' ? 'default' : 
+                        cow.health_status === 'Sick' ? 'destructive' : 'secondary'
+                      }>
+                        {cow.health_status || "Unknown"}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={cow.milking_status === 'Active' ? 'default' : 'secondary'}>
-                        {cow.milking_status}
-                      </Badge>
+                      <span className="font-mono text-sm">{cow.milk_yield || "-"}</span>
                     </TableCell>
-                    <TableCell>{cow.next_delivery_date}</TableCell>
+                    <TableCell>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCowClick(cow.cow_id);
+                        }}
+                        className="hover:bg-primary hover:text-primary-foreground transition-colors"
+                      >
+                        View Details
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
