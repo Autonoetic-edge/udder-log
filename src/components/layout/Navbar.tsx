@@ -28,6 +28,7 @@ const Navbar = () => {
           <NavLink to="/" label="Dashboard" />
           <NavLink to="/search" label="Search" />
           <NavLink to="/form" label="Data Entry" />
+          <NavLink to="/welcome" label="Welcome" />
         </div>
       </nav>
     </header>

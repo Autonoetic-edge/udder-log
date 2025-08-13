@@ -9,6 +9,7 @@ import Navbar from "@/components/layout/Navbar";
 import SearchPage from "./pages/Search";
 import EntryForm from "./pages/EntryForm";
 import CowDetails from "./pages/CowDetails";
+import Welcome from "./pages/Welcome";
 
 const queryClient = new QueryClient();
 
@@ -20,6 +21,7 @@ const App = () => (
       <BrowserRouter>
         <Navbar />
         <Routes>
+          <Route path="/welcome" element={<Welcome />} />
           <Route path="/" element={<Index />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/form" element={<EntryForm />} />
