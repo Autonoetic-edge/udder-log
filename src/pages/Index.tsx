@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import EnhancedDashboard from "@/components/EnhancedDashboard";
+import { Card, CardContent } from "@/components/ui/card";
 
 const Index = () => {
   return (
@@ -9,7 +11,15 @@ const Index = () => {
           <p className="text-muted-foreground">Manage, search, and update your herd efficiently.</p>
         </section>
 
-        <EnhancedDashboard />
+        <Suspense fallback={
+          <Card>
+            <CardContent className="p-8 text-center">
+              <div className="animate-pulse">Loading dashboard...</div>
+            </CardContent>
+          </Card>
+        }>
+          <EnhancedDashboard />
+        </Suspense>
       </main>
     </div>
   );

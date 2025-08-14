@@ -32,10 +32,33 @@ const EnhancedDashboard = () => {
   const [sortField, setSortField] = useState<string>("cow_id");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
+  // Debug log to see if component is mounting
+  console.log("EnhancedDashboard mounted, cows count:", cows.length);
+
   useEffect(() => {
-    getAllCows().then(setCows);
+    const loadData = async () => {
+      try {
+        setIsLoading(true);
+        console.log("Loading cow data...");
+        const freshData = await getAllCows();
+        console.log("Loaded cows:", freshData.length);
+        setCows(freshData);
+        setError(null);
+      } catch (err) {
+        console.error("Failed to load cow data:", err);
+        setError("Failed to load data");
+        // Fallback to sample data
+        setCows(sampleCows);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    loadData();
   }, []);
 
   useEffect(() => {
@@ -126,6 +149,55 @@ const EnhancedDashboard = () => {
 
   const uniqueBreeds = [...new Set(cows.map(cow => cow.breed).filter(Boolean))];
   const uniqueStatuses = [...new Set(cows.map(cow => cow.health_status).filter(Boolean))];
+
+  // Early returns for loading and error states
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="p-8 text-center">
+            <div className="animate-pulse space-y-4">
+              <div className="h-8 bg-muted rounded w-1/2 mx-auto"></div>
+              <div className="h-4 bg-muted rounded w-3/4 mx-auto"></div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="p-8 text-center">
+            <div className="text-destructive mb-4">⚠️ {error}</div>
+            <Button onClick={handleRefresh} variant="outline">
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Try Again
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Ensure we have data to show
+  if (!cows || cows.length === 0) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="p-8 text-center">
+            <div className="text-muted-foreground mb-4">No cow data available</div>
+            <Button onClick={handleRefresh} variant="outline">
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Refresh Data
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
